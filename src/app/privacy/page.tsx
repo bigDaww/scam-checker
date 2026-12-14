@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { aiEnabled } from "@/lib/ai";
 import { site } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -15,10 +16,20 @@ export default function PrivacyPage() {
       <ul>
         <li>We don&apos;t save the messages or pictures you check.</li>
         <li>We never open or visit the links in them.</li>
-        <li>
-          To check a message, we send it to our AI provider (Anthropic). They process it to give you an answer and
-          don&apos;t use it to train their AI.
-        </li>
+        {aiEnabled() ? (
+          <li>
+            To check a message, we send it to our AI provider (Anthropic). They process it to give you an answer and
+            don&apos;t use it to train their AI.
+          </li>
+        ) : (
+          <>
+            <li>
+              If you add a screenshot, the words are read on your own phone or computer. The picture itself is never
+              sent to us.
+            </li>
+            <li>Your message is checked by our own rules. It isn&apos;t sent to any AI company.</li>
+          </>
+        )}
         <li>Please remove things like bank card numbers before you paste a message, if you can.</li>
       </ul>
 

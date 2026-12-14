@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import type { CheckResponse, CheckResult } from "@/lib/types";
+import { readTextFromImage } from "@/lib/ocr";
 import { ShieldIcon } from "./Icons";
 import ResultCard from "./ResultCard";
 
@@ -24,11 +25,19 @@ async function prepareImage(file: File): Promise<string> {
   return canvas.toDataURL("image/jpeg", 0.85);
 }
 
-export default function Checker({ freeChecks }: { freeChecks: number }) {
+interface CheckerProps {
+  freeChecks: number;
+  /** True when an AI key is set. Only then is the picture itself sent to the server. */
+  sendScreenshots: boolean;
+}
+
+export default function Checker({ freeChecks, sendScreenshots }: CheckerProps) {
   const [text, setText] = useState("");
   const [image, setImage] = useState<string | null>(null);
   const [imageName, setImageName] = useState("");
   const [loading, setLoading] = useState(false);
+  const [reading, setReading] = useState<number | null>(null);
+  const [readNotice, setReadNotice] = useState("");
   const [error, setError] = useState("");
   const [result, setResult] = useState<CheckResult | null>(null);
   const [checksLeft, setChecksLeft] = useState<number | null>(null);
@@ -44,17 +53,43 @@ export default function Checker({ freeChecks }: { freeChecks: number }) {
       setError("That file isn't a picture. Please choose a screenshot or photo.");
       return;
     }
+    let dataUrl: string;
     try {
-      setImage(await prepareImage(file));
+      dataUrl = await prepareImage(file);
+      setImage(dataUrl);
       setImageName(file.name);
     } catch {
       setError("We couldn't open that picture. Please try a different one.");
+      return;
+    }
+
+    // Read the words in the picture here in the browser, then put them in the box.
+    setReadNotice("");
+    setReading(0);
+    try {
+      const found = await readTextFromImage(dataUrl, setReading);
+      if (found.replace(/\s/g, "").length < 10) {
+        setError(
+          "We couldn't find clear words in that picture. Try a sharper screenshot, or type the message into the box.",
+        );
+        return;
+      }
+      setText((prev) => (prev.trim() ? `${prev.trim()}\n\n${found}` : found).slice(0, 8000));
+      setReadNotice(
+        "We've copied the words from your picture into the box above. Please check they look right, then press \"Check this message\".",
+      );
+      textRef.current?.focus();
+    } catch {
+      setError("We couldn't read that picture. Please type or paste the message into the box instead.");
+    } finally {
+      setReading(null);
     }
   }
 
   function removeImage() {
     setImage(null);
     setImageName("");
+    setReadNotice("");
     if (fileRef.current) fileRef.current.value = "";
   }
 
@@ -69,7 +104,9 @@ export default function Checker({ freeChecks }: { freeChecks: number }) {
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
-    if (!text.trim() && !image) {
+    if (reading !== null) return;
+    const imageToSend = sendScreenshots ? image : null;
+    if (!text.trim() && !imageToSend) {
       setError("Please paste the message into the box, or add a screenshot.");
       textRef.current?.focus();
       return;
@@ -79,7 +116,7 @@ export default function Checker({ freeChecks }: { freeChecks: number }) {
       const res = await fetch("/api/check", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ text, image }),
+        body: JSON.stringify({ text, image: imageToSend }),
       });
       const data = (await res.json()) as CheckResponse;
       if (data.limitReached) {
@@ -168,7 +205,17 @@ export default function Checker({ freeChecks }: { freeChecks: number }) {
             </div>
           </div>
         )}
+        <p className="hint" role="status" aria-live="polite" style={{ marginTop: "0.6rem", marginBottom: 0 }}>
+          {reading !== null &&
+            `Reading the words in your picture… ${reading}%. The first time can take up to 30 seconds.`}
+        </p>
       </div>
+
+      {readNotice && (
+        <p className="success" role="status" style={{ marginTop: "1rem" }}>
+          {readNotice}
+        </p>
+      )}
 
       {error && (
         <div className="error" role="alert">
@@ -177,18 +224,20 @@ export default function Checker({ freeChecks }: { freeChecks: number }) {
       )}
 
       <div className="row">
-        <button type="submit" className="btn btn-block" disabled={loading}>
-          {loading ? "Checking… please wait" : "Check this message"}
+        <button type="submit" className="btn btn-block" disabled={loading || reading !== null}>
+          {loading ? "Checking… please wait" : reading !== null ? "Reading your picture…" : "Check this message"}
         </button>
       </div>
       <p className="hint" aria-live="polite" style={{ marginTop: "0.6rem" }}>
-        {loading ? "This usually takes about 10 seconds." : ""}
+        {loading ? "This only takes a moment." : ""}
       </p>
 
       <p className="privacy-note">
         <ShieldIcon size="1.4rem" />
         <span>
-          We don&apos;t save your message or picture. We never open the links in it. Free, no sign-up needed.
+          We don&apos;t save your message or picture.
+          {sendScreenshots ? "" : " Your picture is read on your own device."} We never open the links in a
+          message. Free, no sign-up needed.
         </span>
       </p>
     </form>
