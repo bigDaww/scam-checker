@@ -42,7 +42,9 @@ npm run dev                  # http://localhost:3000
 
 ## Deploy
 
-Works on Vercel, Netlify, Render or any Node host.
+Works on Netlify, Vercel, Render or any Node host.
+
+**Netlify:** Add new site → Import an existing project → GitHub → pick this repo. The build settings come from `netlify.toml`. Don't use Netlify Drop (drag-and-drop): it only serves static files, so the checker and email signup wouldn't work.
 
 1. Import the repo and set the environment variables from `.env.example`. Always set `COOKIE_SECRET` (`openssl rand -base64 32`).
 2. On serverless hosts (Vercel, Netlify), set `SUBSCRIBE_WEBHOOK_URL`, because the local `data/subscribers.csv` file isn't kept there.
