@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { CheckResponse, CheckResult } from "@/lib/types";
 import { readTextFromImage } from "@/lib/ocr";
@@ -41,9 +41,24 @@ export default function Checker({ freeChecks, sendScreenshots }: CheckerProps) {
   const [error, setError] = useState("");
   const [result, setResult] = useState<CheckResult | null>(null);
   const [checksLeft, setChecksLeft] = useState<number | null>(null);
+  const [onPlan, setOnPlan] = useState(false);
   const [limitReached, setLimitReached] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
+
+  // Show the right message straight away: unlimited, checks left, or none left.
+  useEffect(() => {
+    fetch("/api/plan")
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.paid) setOnPlan(true);
+        else if (typeof d.freeChecksLeft === "number") {
+          setChecksLeft(d.freeChecksLeft);
+          if (d.freeChecksLeft === 0) setLimitReached(true);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -94,6 +109,7 @@ export default function Checker({ freeChecks, sendScreenshots }: CheckerProps) {
   }
 
   function reset() {
+    if (!onPlan && checksLeft === 0) setLimitReached(true);
     setResult(null);
     setText("");
     removeImage();
@@ -128,6 +144,7 @@ export default function Checker({ freeChecks, sendScreenshots }: CheckerProps) {
         return;
       }
       setResult(data.result);
+      setOnPlan(data.plan === "family");
       if (typeof data.freeChecksLeft === "number") setChecksLeft(data.freeChecksLeft);
     } catch {
       setError("We couldn't connect. Please check your internet and try again.");
@@ -139,19 +156,26 @@ export default function Checker({ freeChecks, sendScreenshots }: CheckerProps) {
   if (limitReached) {
     return (
       <div className="card" role="status">
-        <h2 style={{ marginTop: 0 }}>You&apos;ve used today&apos;s free checks</h2>
-        <p>
-          You can check {freeChecks} messages a day for free. Your free checks come back tomorrow.
-        </p>
+        <h2 style={{ marginTop: 0 }}>You&apos;ve used your {freeChecks} free checks</h2>
+        <p>To keep checking messages, you can join the Family Plan.</p>
         <p>Need help right now? Here are the golden rules:</p>
         <ul>
           <li>Don&apos;t click links or call numbers in a message you&apos;re unsure about.</li>
           <li>Never share codes, passwords or PINs with anyone who contacts you.</li>
           <li>Call the company yourself, using the number on your card, bill or their official website.</li>
+          <li>
+            <Link href="/scams">Read how to spot the most common scams</Link>, or{" "}
+            <Link href="/help">see what to do if you think you&apos;ve been scammed</Link>.
+          </li>
         </ul>
-        <Link className="btn" href="/family">
-          Get unlimited checks with the Family Plan
-        </Link>
+        <div className="row">
+          <Link className="btn" href="/family">
+            Get unlimited checks with the Family Plan
+          </Link>
+          <Link className="btn btn-secondary" href="/family#join">
+            I have a family code
+          </Link>
+        </div>
       </div>
     );
   }
@@ -160,10 +184,17 @@ export default function Checker({ freeChecks, sendScreenshots }: CheckerProps) {
     return (
       <>
         <ResultCard result={result} onReset={reset} />
-        {checksLeft !== null && (
-          <p className="hint" role="status">
-            You have {checksLeft} free {checksLeft === 1 ? "check" : "checks"} left today.
-          </p>
+        {onPlan ? (
+          <p className="hint" role="status">Family Plan: unlimited checks.</p>
+        ) : (
+          checksLeft !== null && (
+            <p className="hint" role="status">
+              {checksLeft === 0
+                ? "That was your last free check. "
+                : `You have ${checksLeft} free ${checksLeft === 1 ? "check" : "checks"} left. `}
+              <Link href="/family">Get unlimited checks with the Family Plan</Link>.
+            </p>
+          )
         )}
       </>
     );
@@ -223,6 +254,14 @@ export default function Checker({ freeChecks, sendScreenshots }: CheckerProps) {
         </div>
       )}
 
+      {(onPlan || checksLeft !== null) && (
+        <p className="hint" style={{ marginTop: "1rem", marginBottom: 0 }}>
+          {onPlan
+            ? "Family Plan: unlimited checks."
+            : `You have ${checksLeft} free ${checksLeft === 1 ? "check" : "checks"} left.`}
+        </p>
+      )}
+
       <div className="row">
         <button type="submit" className="btn btn-block" disabled={loading || reading !== null}>
           {loading ? "Checking… please wait" : reading !== null ? "Reading your picture…" : "Check this message"}
@@ -237,7 +276,7 @@ export default function Checker({ freeChecks, sendScreenshots }: CheckerProps) {
         <span>
           We don&apos;t save your message or picture.
           {sendScreenshots ? "" : " Your picture is read on your own device."} We never open the links in a
-          message. Free, no sign-up needed.
+          message. Your first {freeChecks} checks are free, with no sign-up.
         </span>
       </p>
     </form>

@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { aiEnabled, checkWithAI } from "@/lib/ai";
 import { runRules, whatToDoByVerdict } from "@/lib/heuristics";
-import { ipAllowed, readUsage, USAGE_COOKIE, writeUsage } from "@/lib/limits";
-import { freeChecksPerDay } from "@/lib/site";
+import { ipAllowed, readUsage, USAGE_COOKIE, USAGE_MAX_AGE, writeUsage } from "@/lib/limits";
+import { applyPlanStatus, readPlan } from "@/lib/plan";
+import { cookieOptions } from "@/lib/signing";
+import { freeChecks } from "@/lib/site";
 import type { CheckResponse, CheckResult } from "@/lib/types";
 
 const MAX_TEXT = 8000;
@@ -44,12 +46,17 @@ export async function POST(req: NextRequest) {
     return json({ error: "Please paste the message or add a screenshot first." }, 400);
   }
 
+  const plan = await readPlan(req);
   const used = readUsage(req.cookies.get(USAGE_COOKIE)?.value);
-  if (used >= freeChecksPerDay) {
-    return json({ limitReached: true, freeChecksLeft: 0 }, 429);
-  }
-  if (!ipAllowed(clientIp(req))) {
-    return json({ error: "Too many checks from this connection today. Please try again tomorrow." }, 429);
+  if (!plan.paid) {
+    if (used >= freeChecks) {
+      const res = json({ limitReached: true, freeChecksLeft: 0 }, 429);
+      applyPlanStatus(res, plan);
+      return res;
+    }
+    if (!(await ipAllowed(clientIp(req)))) {
+      return json({ error: "Too many checks from this connection today. Please try again tomorrow." }, 429);
+    }
   }
 
   const rules = runRules(text);
@@ -82,14 +89,15 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  if (plan.paid) {
+    const res = json({ result, plan: "family" });
+    applyPlanStatus(res, plan);
+    return res;
+  }
+
   const newCount = used + 1;
-  const res = json({ result, freeChecksLeft: Math.max(0, freeChecksPerDay - newCount) });
-  res.cookies.set(USAGE_COOKIE, writeUsage(newCount), {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: 60 * 60 * 24 * 2,
-  });
+  const res = json({ result, freeChecksLeft: Math.max(0, freeChecks - newCount) });
+  res.cookies.set(USAGE_COOKIE, writeUsage(newCount), cookieOptions(USAGE_MAX_AGE));
+  applyPlanStatus(res, plan);
   return res;
 }

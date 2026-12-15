@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
-import { freeChecksPerDay, site } from "@/lib/site";
+import Link from "next/link";
+import FamilyPlan from "@/components/FamilyPlan";
+import { freeChecks, site } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Family Plan",
@@ -15,30 +17,16 @@ export default function FamilyPage() {
         grandparents.
       </p>
 
-      <section className="card" aria-labelledby="plan-heading">
-        <h2 id="plan-heading" style={{ marginTop: 0 }}>What you get</h2>
-        <p className="price">{site.familyPlanPrice}</p>
-        <ul>
-          <li>Unlimited checks every day, for up to 5 family members</li>
-          <li>Checks for screenshots, emails, texts and website links</li>
-          <li>A weekly email about new scams going round</li>
-          <li>Help by email from a real person</li>
-          <li>Cancel any time, with no phone calls or forms</li>
-        </ul>
-        {site.familyPlanUrl ? (
-          <a className="btn btn-block" href={site.familyPlanUrl} rel="noopener noreferrer">
-            Start the Family Plan
-          </a>
-        ) : (
-          <p className="notice" style={{ margin: 0 }}>
-            The Family Plan opens soon. Sign up for the weekly scam alert on the home page and we&apos;ll tell you
-            when it&apos;s ready.
-          </p>
-        )}
-      </section>
+      <FamilyPlan />
 
-      <h2>Is it free to use without the plan?</h2>
-      <p>Yes. Everyone can check {freeChecksPerDay} messages a day for free, with no sign-up.</p>
+      <h2>Is there a free option?</h2>
+      <p>Yes. Everyone can check {freeChecks} messages for free, with no sign-up.</p>
+
+      <h2>Can I cancel?</h2>
+      <p>
+        Yes, any time, online. Use the &quot;Manage or cancel my plan&quot; button on this page, or the link in your
+        receipt email. See our <Link href="/refunds">refund policy</Link>.
+      </p>
 
       <h2>Questions?</h2>
       <p>

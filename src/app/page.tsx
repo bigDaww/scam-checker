@@ -2,7 +2,7 @@ import Link from "next/link";
 import Checker from "@/components/Checker";
 import SubscribeForm from "@/components/SubscribeForm";
 import { aiEnabled } from "@/lib/ai";
-import { freeChecksPerDay, site } from "@/lib/site";
+import { freeChecks, site } from "@/lib/site";
 
 export default function Home() {
   return (
@@ -10,7 +10,7 @@ export default function Home() {
       <h1>Is this message a scam?</h1>
       <p className="lead">{site.description}</p>
 
-      <Checker freeChecks={freeChecksPerDay} sendScreenshots={aiEnabled()} />
+      <Checker freeChecks={freeChecks} sendScreenshots={aiEnabled()} />
 
       <div className="notice">
         <strong>Golden rule:</strong> if a message asks you to pay, click a link or share a code, stop. Contact the

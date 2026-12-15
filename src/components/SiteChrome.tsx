@@ -37,6 +37,8 @@ export function SiteFooter() {
       <div className="container">
         <ul>
           <li><Link href="/privacy">Privacy</Link></li>
+          <li><Link href="/terms">Terms</Link></li>
+          <li><Link href="/refunds">Refunds</Link></li>
           <li><Link href="/help">Report a scam</Link></li>
           <li><a href={`mailto:${site.supportEmail}`}>Email us: {site.supportEmail}</a></li>
           {site.youtubeUrl && (

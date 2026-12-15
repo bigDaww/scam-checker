@@ -30,7 +30,16 @@ It is built to be the destination for a YouTube channel about scams: every video
 **No API key needed.** Without a key, screenshots are read inside the visitor's own browser with [Tesseract.js](https://github.com/naptha/tesseract.js) (`src/lib/ocr.ts`). The words go into the message box so the person can check them, then the rules check them. The picture never leaves the device. The reading tool (about 5 MB) downloads from the jsDelivr CDN the first time and is cached after that. If you later add an AI key, the picture is also sent to the AI.
 
 ### Free checks
-Each visitor gets `FREE_CHECKS_PER_DAY` checks (default 3), counted with a signed cookie. A per-IP cap (`IP_DAILY_MAX`, default 30) protects your AI budget. The IP counter lives in memory, so it resets on restart and isn't shared between servers.
+Each visitor gets `FREE_CHECKS` checks for life (default 3), counted in a signed cookie. Clearing cookies or using another browser resets it, so treat it as a nudge, not a lock. A daily cap per internet connection (`IP_DAILY_MAX`, default 30) stops bots. It's stored in Netlify Blobs as a scrambled code, never the real address.
+
+### Family Plan (Paddle)
+1. The **Start the Family Plan** button opens Paddle's checkout over the page.
+2. When payment completes, the page sends the Paddle transaction ID to `/api/paddle/activate`. The server asks Paddle directly whether it's paid, then unlocks this browser and creates a family code like `QTCD-AK59`.
+3. Family members type the code on the Family Plan page to unlock up to 5 devices (`/api/family/join`).
+4. Every 6 hours the site re-checks the subscription with Paddle, so cancelled plans stop working.
+5. **Manage or cancel my plan** opens Paddle's customer portal.
+
+Family codes are stored in Netlify Blobs, which needs no setup on Netlify. Run locally, they're kept in memory and reset on restart.
 
 ## Run it locally
 
@@ -48,10 +57,11 @@ Works on Netlify, Vercel, Render or any Node host.
 
 1. Import the repo and set the environment variables from `.env.example`. Always set `COOKIE_SECRET` (`openssl rand -base64 32`).
 2. On serverless hosts (Vercel, Netlify), set `SUBSCRIBE_WEBHOOK_URL`, because the local `data/subscribers.csv` file isn't kept there.
+3. For payments, set the Paddle values in `.env.example`. Start with `PADDLE_ENV=sandbox` and Paddle's test cards, then switch both `PADDLE_ENV` and `NEXT_PUBLIC_PADDLE_ENV` to `production` with your live keys. Family codes need Netlify Blobs, so deploy to Netlify (or add another store in `src/lib/store.ts`).
 
 ## Not built yet
-- **Paid plan unlock.** The Family Plan page links to a checkout, but paying doesn't yet lift the free-check limit. That needs accounts or a login link tied to Stripe.
-- **Shared rate limiting** (e.g. Redis/Upstash) if you run more than one server.
+- **Paddle webhooks.** Not needed for unlocking, but useful later for emailing customers or keeping your own records.
+- **Device removal.** A family can't free up one of its 5 device slots yet; you'd edit Netlify Blobs or reply by email.
 - **Sending the weekly email.** Signups are collected; send the emails with your email tool.
 
 ## Cost

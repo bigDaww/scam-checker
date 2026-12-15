@@ -40,10 +40,22 @@ export default function PrivacyPage() {
         <li>Every email has an unsubscribe link. You can also email us to be removed.</li>
       </ul>
 
+      <h2>Payments</h2>
+      <ul>
+        <li>
+          Payments for the Family Plan are handled by Paddle, our payment provider. Paddle collects your name, email
+          and payment details. We never see your card details.
+        </li>
+        <li>We keep a record of your plan and family code so the plan works on your family&apos;s devices.</li>
+      </ul>
+
       <h2>Cookies</h2>
       <p>
-        We use one small cookie to count your free checks each day. We don&apos;t use advertising or tracking cookies.
-        Your text size choice is saved on your own device.
+        We use small cookies to count your free checks, to remember if this device is on the Family Plan, and to
+        count the devices using a family code. We don&apos;t use advertising or tracking cookies. To stop people
+        misusing the site, we count checks per internet connection each day using a scrambled code made from your
+        internet address. We don&apos;t store the address itself. Your text size choice
+        is saved on your own device.
       </p>
 
       <h2>Contact us</h2>

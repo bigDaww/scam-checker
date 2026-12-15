@@ -21,6 +21,7 @@ export interface CheckResponse {
   error?: string;
   freeChecksLeft?: number;
   limitReached?: boolean;
+  plan?: "family";
 }
 
 export const verdictRank: Record<Verdict, number> = {
