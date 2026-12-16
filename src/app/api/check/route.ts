@@ -30,6 +30,19 @@ function clientIp(req: NextRequest): string {
 }
 
 export async function POST(req: NextRequest) {
+  try {
+    return await handleCheck(req);
+  } catch (err) {
+    // Logged so it shows in Netlify's function logs. The visitor still gets a clear message.
+    console.error("Check failed:", err instanceof Error ? `${err.name}: ${err.message}` : err);
+    return json(
+      { error: "Sorry, our checker had a problem. Please try again in a minute. If it keeps happening, email us." },
+      500,
+    );
+  }
+}
+
+async function handleCheck(req: NextRequest) {
   let body: { text?: unknown; image?: unknown };
   try {
     body = await req.json();

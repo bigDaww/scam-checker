@@ -134,13 +134,21 @@ export default function Checker({ freeChecks, sendScreenshots }: CheckerProps) {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ text, image: imageToSend }),
       });
-      const data = (await res.json()) as CheckResponse;
+      let data: CheckResponse;
+      try {
+        data = (await res.json()) as CheckResponse;
+      } catch {
+        // The server sent something that isn't our normal answer, e.g. a host error page.
+        console.error("Check returned non-JSON, status", res.status);
+        setError(`Sorry, our checker had a problem (error ${res.status}). Please try again in a minute.`);
+        return;
+      }
       if (data.limitReached) {
         setLimitReached(true);
         return;
       }
       if (!res.ok || !data.result) {
-        setError(data.error || "Sorry, something went wrong. Please try again.");
+        setError(data.error || `Sorry, something went wrong (error ${res.status}). Please try again.`);
         return;
       }
       setResult(data.result);
