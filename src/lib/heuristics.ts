@@ -338,8 +338,8 @@ const whatToDoByVerdict: Record<Verdict, string[]> = {
     "Ask a family member or friend to look at it with you.",
   ],
   no_signs: [
-    "We didn't find common warning signs, but no checker is perfect.",
-    "If it asks for money, codes or personal details, check with the company directly using a number you already trust.",
+    "No checker is perfect, so stay careful.",
+    "If it later asks for money, codes or personal details, check with the company directly using a number you already trust.",
   ],
 };
 
@@ -374,10 +374,18 @@ export function runRules(text: string): { score: number; result: CheckResult } {
   const onlyPhone = /^[\s+()\-.\d]{7,20}$/.test(text.trim());
 
   const score = signals.reduce((sum, s) => sum + s.weight, 0);
-  const verdict = verdictFromScore(score);
+  let verdict: Verdict = onlyPhone ? "suspicious" : verdictFromScore(score);
   signals.sort((a, b) => b.weight - a.weight);
   const scamType = signals.find((s) => s.scamType)?.scamType;
-  const reasons = Array.from(new Set(signals.map((s) => s.reason))).slice(0, 6);
+  let reasons = Array.from(new Set(signals.map((s) => s.reason))).slice(0, 6);
+
+  // Safety floor: anything with a link, phone number, money or a request to act is never "no signs".
+  const caution = cautionReasons(text, links.count);
+  const raisedByFloor = verdict === "no_signs" && caution.length > 0;
+  if (raisedByFloor) {
+    verdict = "suspicious";
+    reasons = [...caution, ...reasons].slice(0, 6);
+  }
 
   let headline: string;
   let summary: string;
@@ -388,26 +396,65 @@ export function runRules(text: string): { score: number; result: CheckResult } {
   } else if (verdict === "scam") {
     headline = scamType ? `This looks like a scam: ${scamType.toLowerCase()}` : "This looks like a scam";
     summary = "We found several warning signs that scammers use. Please don't act on this message.";
+  } else if (raisedByFloor) {
+    headline = "Check this yourself before you act";
+    summary =
+      "We didn't find the usual scam signs, but this message asks you to do something, or has a link, number or money in it. Scams can look just like real messages, so check it yourself first.";
   } else if (verdict === "suspicious") {
     headline = "Be careful with this one";
     summary = "We found some warning signs. Check it with the company directly before you do anything.";
   } else {
-    headline = "We didn't find common warning signs";
-    summary = "That doesn't mean it's safe. If it asks for money or private details, check with the company directly.";
+    headline = "We didn't spot the usual warning signs";
+    summary =
+      "That doesn't mean it's safe. Scammers change their tricks all the time. If it asks for money or private details, check with the company directly.";
   }
 
   return {
     score,
     result: {
-      verdict: onlyPhone ? "suspicious" : verdict,
+      verdict,
       headline,
       summary,
       reasons,
-      whatToDo: whatToDoByVerdict[onlyPhone ? "suspicious" : verdict],
+      whatToDo: whatToDoByVerdict[verdict],
       scamType,
       checkedBy: "rules",
     },
   };
+}
+
+const phonePattern = /(?:\+|\b)\d[\d\s().-]{7,}\d\b/;
+const moneyPattern =
+  /[$£€]\s?\d|\b\d+(?:[.,]\d+)?\s?(?:usd|gbp|eur|dollars?|pounds?|euros?|bucks)\b/i;
+const actionPattern =
+  /\b(?:pay|payment due|click|tap (?:here|the link|below)|log ?in|sign ?in|download|install|scan (?:the|this) (?:qr|code)|call (?:us|now|back|this number|immediately|\d)|(?:send|share|give|tell|read)(?: me| us)?(?: the| your| this)? (?:code|pin|password|passcode))\b/i;
+
+/**
+ * Plain-language reasons why a message needs checking, even without scam signs.
+ * Used as a safety floor: if any apply, the result is never "no signs".
+ */
+export function cautionReasons(text: string, linkCount?: number): string[] {
+  const reasons: string[] = [];
+  const count = linkCount ?? extractLinks(text).filter((l) => !/@/.test(l) || /^https?:/i.test(l)).length;
+  if (count > 0) {
+    reasons.push(
+      "It has a link. Even if a message looks real, don't use the link. Type the company's website address yourself, or use their app.",
+    );
+  }
+  if (phonePattern.test(text)) {
+    reasons.push(
+      "It has a phone number. Scammers often give their own number. Call the company on a number you already trust instead.",
+    );
+  }
+  if (moneyPattern.test(text)) {
+    reasons.push("It mentions money. Never pay because a message asks you to, until you've checked it's real.");
+  }
+  if (actionPattern.test(text)) {
+    reasons.push(
+      "It asks you to do something, like pay, log in, call or share a code. Check it's real before you do.",
+    );
+  }
+  return reasons;
 }
 
 export { whatToDoByVerdict };

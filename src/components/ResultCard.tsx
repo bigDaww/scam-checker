@@ -3,12 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { CheckResult } from "@/lib/types";
-import { CheckIcon, StopIcon, WarnIcon } from "./Icons";
+import { InfoIcon, StopIcon, WarnIcon } from "./Icons";
 
+// There's deliberately no green "safe" result: a missed scam costs far more than a false alarm.
 const badges = {
   scam: { Icon: StopIcon, word: "STOP: This looks like a scam" },
-  suspicious: { Icon: WarnIcon, word: "CAREFUL: Some warning signs" },
-  no_signs: { Icon: CheckIcon, word: "No common warning signs found" },
+  suspicious: { Icon: WarnIcon, word: "CAREFUL: Check before you act" },
+  no_signs: { Icon: InfoIcon, word: "No usual warning signs found" },
 } as const;
 
 function asSpeech(result: CheckResult): string {
@@ -105,12 +106,15 @@ export default function ResultCard({ result, onReset }: { result: CheckResult; o
         ))}
       </ol>
 
-      {result.verdict !== "no_signs" && (
-        <p>
-          <strong>Already clicked a link, paid, or shared details?</strong>{" "}
-          <Link href="/help">See what to do straight away</Link>.
-        </p>
-      )}
+      <div className="notice">
+        <strong>Golden rule:</strong> never pay, click a link or share a code because a message asks you to. Contact
+        the company yourself, using a number or website you already trust, like the number on the back of your card.
+      </div>
+
+      <p>
+        <strong>Already clicked a link, paid, or shared details?</strong>{" "}
+        <Link href="/help">See what to do straight away</Link>.
+      </p>
 
       <div className="row no-print">
         {canSpeak && (

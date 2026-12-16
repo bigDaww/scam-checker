@@ -122,7 +122,7 @@ export default function FamilyPlan() {
 
   if (status === "paid") {
     return (
-      <section className="card result result-no_signs" aria-labelledby="active-heading">
+      <section className="card result result-active" aria-labelledby="active-heading">
         <h2 id="active-heading" style={{ marginTop: 0 }}>Your Family Plan is active</h2>
         <p>You can check as many messages as you like on this device.</p>
         <h3>Your family code</h3>

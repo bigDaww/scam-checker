@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { aiEnabled, checkWithAI } from "@/lib/ai";
-import { runRules, whatToDoByVerdict } from "@/lib/heuristics";
+import { cautionReasons, runRules, whatToDoByVerdict } from "@/lib/heuristics";
 import { ipAllowed, readUsage, USAGE_COOKIE, USAGE_MAX_AGE, writeUsage } from "@/lib/limits";
 import { applyPlanStatus, readPlan } from "@/lib/plan";
 import { cookieOptions } from "@/lib/signing";
@@ -79,13 +79,16 @@ async function handleCheck(req: NextRequest) {
     const ai = await checkWithAI(text, image || undefined);
     if (ai) {
       result = ai;
-      // Safety net: if our rules found strong warning signs, never show a reassuring result.
-      if (rules.score >= 6 && ai.verdict === "no_signs") {
+      // Safety net: if our rules found warning signs, or the message has a link, number, money or
+      // a request to act, never show the AI's "no signs" result.
+      const caution = cautionReasons(text);
+      if (ai.verdict === "no_signs" && (rules.result.verdict !== "no_signs" || caution.length > 0)) {
         result = {
           ...ai,
           verdict: "suspicious",
-          headline: "Be careful with this one",
+          headline: rules.score >= 6 ? "Be careful with this one" : "Check this yourself before you act",
           reasons: [...rules.result.reasons, ...ai.reasons].slice(0, 6),
+          whatToDo: whatToDoByVerdict.suspicious,
         };
       }
       if (result.whatToDo.length === 0) result.whatToDo = whatToDoByVerdict[result.verdict];

@@ -21,6 +21,8 @@
   --warn-bg: #fff3d1;
   --ok: #1b5e2f;
   --ok-bg: #e6f4ea;
+  --neutral: #3d4a5c;
+  --neutral-bg: #eceff3;
   --radius: 12px;
   --max: 46rem;
   font-size: 20px;
@@ -259,8 +261,11 @@ textarea:focus, input:focus { border-color: var(--primary); }
 .result-scam .result-badge { background: var(--danger-bg); color: var(--danger); }
 .result-suspicious { border-color: #b37400; }
 .result-suspicious .result-badge { background: var(--warn-bg); color: var(--warn); }
-.result-no_signs { border-color: var(--ok); }
-.result-no_signs .result-badge { background: var(--ok-bg); color: var(--ok); }
+/* Neutral, not green: "no signs found" must never look like "safe". */
+.result-no_signs { border-color: var(--neutral); }
+.result-no_signs .result-badge { background: var(--neutral-bg); color: var(--neutral); }
+/* The Family Plan "active" card reuses the result box but should stay green. */
+.result.result-active { border-color: var(--ok); }
 .result h2 { margin-top: 0; font-size: 1.4rem; }
 .result h3 { margin-top: 1.4rem; }
 .steps li { padding-left: 0.2rem; }
