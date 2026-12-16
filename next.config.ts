@@ -7,9 +7,9 @@ const securityHeaders = [
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
 ];
 
+// cacheComponents and partialPrefetching are left off: the site doesn't need them,
+// and hosting adapters (like Netlify's) may not fully support them yet.
 const nextConfig: NextConfig = {
-  cacheComponents: true,
-  partialPrefetching: true,
   poweredByHeader: false,
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
