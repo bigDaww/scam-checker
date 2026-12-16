@@ -53,10 +53,27 @@ const rules: Rule[] = [
     reason: "It asks you to confirm passwords, card details or other private information.",
   },
   {
+    id: "verify-account",
+    weight: 3,
+    pattern:
+      /\b(verify|confirm|validate|re-?activate|unlock|secure|update)\b[^.\n]{0,25}\b(your )?(account|identity|card|details|information|payment (method|details|info))\b|\b(log ?in|sign ?in)\b[^.\n]{0,30}\b(to )?(verify|confirm|restore|unlock|avoid)\b/i,
+    reason:
+      "It asks you to \"verify\" or \"confirm\" your account or card. Banks and companies don't ask you to do this through a message link.",
+  },
+  {
+    id: "fraud-alert",
+    weight: 2,
+    pattern:
+      /\b(did you|have you) (authori[sz]e|make|approve|attempt|request)\b(?:[^.\n?]|\.\d){0,60}\b(charge|payment|purchase|transaction|transfer|withdrawal|sign-?in|log-?in)\b|\b(unusual|suspicious|unauthori[sz]ed|unrecogni[sz]ed) (activity|charge|payment|purchase|transaction|sign-?in|log-?in|access)\b/i,
+    reason:
+      "It's a \"suspicious charge\" alert. Scammers copy these to scare you. Check by calling the number on the back of your card, not one in the message.",
+    scamType: "Fake bank alert",
+  },
+  {
     id: "urgency",
     weight: 2,
     pattern:
-      /\b(urgent|immediately|right away|act now|final (notice|warning|reminder)|within (24|48) hours|today only|last chance|will be (suspended|closed|locked|cancelled|deleted)|has been (suspended|locked|restricted|frozen))\b/i,
+      /\b(urgent|immediately|right away|act now|final (notice|warning|reminder)|within \d+ (minutes?|mins?|hours?|hrs?|days?)|in the next \d+ (minutes?|hours?)|today only|last chance|will be (suspended|closed|locked|blocked|frozen|restricted|cancell?ed|deleted|disabled|terminated|charged)|has been (suspended|locked|blocked|restricted|frozen|disabled))\b/i,
     reason:
       "It tries to rush you or scare you. Scammers want you to act before you have time to think or ask someone.",
   },
@@ -94,10 +111,18 @@ const rules: Rule[] = [
     scamType: "Fake prize",
   },
   {
+    // A family greeting on its own is normal, so it only adds a little. It matters alongside the signs below.
+    id: "family-greeting",
+    weight: 1,
+    pattern: /\b(hi|hello|hey) (mum|mom|mam|dad|grandma|grandpa|nan|nana)\b/i,
+    reason:
+      "It's written as if from a family member. If it asks for money, call them on the number you already have for them.",
+  },
+  {
     id: "family",
     weight: 3,
     pattern:
-      /\b(hi|hello|hey) (mum|mom|mam|dad|grandma|grandpa|nan|nana)\b|\b(new (phone )?number|lost my phone|broke my phone|phone (is )?broken|can'?t (call|talk) right now)\b/i,
+      /\b(new (phone )?number|lost my phone|broke my phone|phone (is )?broken|can'?t (call|talk) right now)\b/i,
     reason:
       "It claims to be a family member on a new number. Call them on their old number or ask a question only they would know.",
     scamType: "Family member impersonation",
@@ -154,6 +179,15 @@ const urlShorteners = [
 const riskyTlds = [
   "top", "xyz", "icu", "click", "vip", "cfd", "sbs", "rest", "buzz", "live",
   "cyou", "monster", "quest", "gq", "tk", "ml", "cf", "ga", "zip", "mov", "info",
+];
+
+// Endings reserved for testing that no real website can use.
+const reservedTlds = ["invalid", "test", "example", "localhost", "local"];
+
+// Words scammers put in fake web addresses, e.g. "bank-verify-login.com".
+const lureWords = [
+  "verify", "verification", "secure", "security", "login", "signin", "account", "update", "confirm",
+  "alert", "support", "billing", "unlock", "refund", "claim", "wallet", "auth", "validate", "helpdesk",
 ];
 
 // Brand name -> real domains. A link that uses the brand name on another domain is a red flag.
@@ -235,14 +269,16 @@ interface Signal {
   scamType?: string;
 }
 
-function linkSignals(text: string): Signal[] {
+function linkSignals(text: string): { signals: Signal[]; count: number } {
   const signals: Signal[] = [];
   const links = extractLinks(text);
+  let count = 0;
   for (const link of links) {
     // Skip plain email addresses picked up by the pattern.
     if (/@/.test(link) && !/^https?:/i.test(link)) continue;
     const host = hostOf(link);
     if (!host) continue;
+    count++;
     const domain = registrableDomain(host);
     const tld = host.split(".").pop() || "";
 
@@ -269,11 +305,24 @@ function linkSignals(text: string): Signal[] {
         break;
       }
     }
+    if (reservedTlds.includes(tld)) {
+      signals.push({
+        weight: 4,
+        reason: `The link ends in ".${tld}". That ending can't belong to a real company website.`,
+      });
+    }
+    const lureWord = host.split(/[.-]/).find((w) => lureWords.includes(w));
+    if (lureWord && !knownGoodDomains.includes(domain) && host.includes("-")) {
+      signals.push({
+        weight: 2,
+        reason: `The web address "${host}" uses the word "${lureWord}" to look official. Real companies rarely name their websites like this.`,
+      });
+    }
     if ((host.match(/-/g) || []).length >= 3) {
       signals.push({ weight: 1, reason: `The web address "${host}" has lots of dashes, which is common on fake sites.` });
     }
   }
-  return signals;
+  return { signals, count };
 }
 
 const whatToDoByVerdict: Record<Verdict, string[]> = {
@@ -309,7 +358,17 @@ export function runRules(text: string): { score: number; result: CheckResult } {
     if (rule.id === "codes" && legitCodeNotice.test(text)) weight = 1;
     signals.push({ weight, reason: rule.reason, scamType: rule.scamType });
   }
-  signals.push(...linkSignals(text));
+  const links = linkSignals(text);
+  signals.push(...links.signals);
+
+  // A link in a message about your bank, card or account is a red flag on its own.
+  if (links.count > 0 && /\b(bank|card|account|banking|credit union)\b/i.test(text)) {
+    signals.push({
+      weight: 2,
+      reason:
+        "It's about your bank, card or account and includes a link. Banks don't ask you to sort out problems through a link in a message.",
+    });
+  }
 
   // A bare phone number on its own: we can't judge it from rules alone.
   const onlyPhone = /^[\s+()\-.\d]{7,20}$/.test(text.trim());
