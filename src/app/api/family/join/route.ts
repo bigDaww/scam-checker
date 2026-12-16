@@ -50,7 +50,13 @@ export async function POST(req: NextRequest) {
   }
 
   const device = deviceId(req);
-  const record = await addDevice(code, device.id);
+  let record: Awaited<ReturnType<typeof addDevice>>;
+  try {
+    record = await addDevice(code, device.id);
+  } catch (err) {
+    console.error("Join storage failed:", err instanceof Error ? err.message : "unknown");
+    return NextResponse.json({ error: "Sorry, we couldn't add this device just now. Please try again." }, { status: 503 });
+  }
   if (!record) {
     return NextResponse.json({ error: "We couldn't find that code. Please check it and try again." }, { status: 404 });
   }

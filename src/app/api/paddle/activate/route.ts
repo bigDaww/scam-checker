@@ -37,9 +37,16 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ status: "pending" });
   }
 
-  const code = await familyCodeFor(txn.subscription_id, txn.customer_id);
+  let code: string;
   const device = deviceId(req);
-  await addDevice(code, device.id);
+  try {
+    code = await familyCodeFor(txn.subscription_id, txn.customer_id);
+    await addDevice(code, device.id);
+  } catch (err) {
+    // Storage was slow or failed. "pending" makes the page try again in a few seconds.
+    console.error("Activate storage failed:", err instanceof Error ? err.message : "unknown");
+    return NextResponse.json({ status: "pending" });
+  }
 
   const res = NextResponse.json({ status: "active", code });
   setPlanCookie(res, makePlan(txn.subscription_id, txn.customer_id, code));

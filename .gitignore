@@ -43,3 +43,6 @@ next-env.d.ts
 
 # email signups saved locally
 /data/
+
+# Netlify local build output
+.netlify/

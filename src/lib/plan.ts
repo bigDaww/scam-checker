@@ -53,27 +53,33 @@ export function deviceId(req: NextRequest): { id: string; isNew: boolean } {
 
 /** Gets the family code for a subscription, creating one the first time. */
 export async function familyCodeFor(subscriptionId: string, customerId: string): Promise<string> {
-  const existing = await getJSON<string>(`sub/${subscriptionId}`, { strong: true });
+  const existing = await getJSON<string>(`sub/${subscriptionId}`, { critical: true });
   if (existing) return existing;
   let code = newCode();
-  while (await getJSON(`family/${code}`, { strong: true })) code = newCode();
-  await setJSON(`family/${code}`, { subscriptionId, customerId, devices: [] } satisfies FamilyRecord);
-  await setJSON(`sub/${subscriptionId}`, code);
+  while (await getJSON(`family/${code}`, { critical: true })) code = newCode();
+  const saved =
+    (await setJSON(`family/${code}`, { subscriptionId, customerId, devices: [] } satisfies FamilyRecord, {
+      critical: true,
+    })) && (await setJSON(`sub/${subscriptionId}`, code, { critical: true }));
+  // If storage didn't save it, don't hand out a code that could vanish. The page will try again.
+  if (!saved) throw new Error("Family code could not be saved");
   return code;
 }
 
 export async function getFamily(code: string): Promise<FamilyRecord | null> {
-  return getJSON<FamilyRecord>(`family/${code}`, { strong: true });
+  return getJSON<FamilyRecord>(`family/${code}`, { critical: true });
 }
 
 /** Adds this device to the family. Returns false if the family is already full. */
 export async function addDevice(code: string, device: string): Promise<FamilyRecord | "full" | null> {
-  const record = await getJSON<FamilyRecord>(`family/${code}`, { strong: true });
+  const record = await getJSON<FamilyRecord>(`family/${code}`, { critical: true });
   if (!record) return null;
   if (record.devices.includes(device)) return record;
   if (record.devices.length >= FAMILY_MAX_DEVICES) return "full";
   record.devices.push(device);
-  await setJSON(`family/${code}`, record);
+  if (!(await setJSON(`family/${code}`, record, { critical: true }))) {
+    throw new Error("Family device list could not be saved");
+  }
   return record;
 }
 
