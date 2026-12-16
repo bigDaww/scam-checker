@@ -53,22 +53,22 @@ export function deviceId(req: NextRequest): { id: string; isNew: boolean } {
 
 /** Gets the family code for a subscription, creating one the first time. */
 export async function familyCodeFor(subscriptionId: string, customerId: string): Promise<string> {
-  const existing = await getJSON<string>(`sub/${subscriptionId}`);
+  const existing = await getJSON<string>(`sub/${subscriptionId}`, { strong: true });
   if (existing) return existing;
   let code = newCode();
-  while (await getJSON(`family/${code}`)) code = newCode();
+  while (await getJSON(`family/${code}`, { strong: true })) code = newCode();
   await setJSON(`family/${code}`, { subscriptionId, customerId, devices: [] } satisfies FamilyRecord);
   await setJSON(`sub/${subscriptionId}`, code);
   return code;
 }
 
 export async function getFamily(code: string): Promise<FamilyRecord | null> {
-  return getJSON<FamilyRecord>(`family/${code}`);
+  return getJSON<FamilyRecord>(`family/${code}`, { strong: true });
 }
 
 /** Adds this device to the family. Returns false if the family is already full. */
 export async function addDevice(code: string, device: string): Promise<FamilyRecord | "full" | null> {
-  const record = await getJSON<FamilyRecord>(`family/${code}`);
+  const record = await getJSON<FamilyRecord>(`family/${code}`, { strong: true });
   if (!record) return null;
   if (record.devices.includes(device)) return record;
   if (record.devices.length >= FAMILY_MAX_DEVICES) return "full";
